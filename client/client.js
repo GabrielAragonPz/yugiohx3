@@ -21,7 +21,7 @@ socket.on('waiting', ({ count, needed }) => {
 
 socket.on('match_found', ({ you }) => {
   $('lobby').classList.add('hidden');
-  $('game').classList.remove('hidden');
+  $('mainLayout').classList.remove('hidden'); // Mostramos el layout lado a lado
   myState = you;
   render();
   if (myState.turnPlayer === myState.you.id) socket.emit('start_turn');
@@ -161,7 +161,17 @@ function renderZoneRow(elId, zones, kind, onClick, isSpellZone = false, faceDown
 
     d.className = classes;
     d.innerHTML = inner;
-    if (onClick) d.onclick = () => onClick(i);
+    if (onClick) {
+      d.onclick = () => {
+        onClick(i); // Hace la acción normal (invocar, atacar, etc)
+        
+        // Si la zona tiene una carta (y no está boca abajo), mostrarla en el visor
+        if (cardId && !faceDown) {
+          const id = typeof cardId === 'string' ? cardId : cardId.id;
+          showCardViewer(id); // <-- ¡Magia! Se actualiza el visor fijo de la derecha
+        }
+      };
+    }
     el.appendChild(d);
   });
 }
@@ -185,7 +195,6 @@ function selectHandCard(i) {
 
 // ===== CLIC EN MI MONSTRUO =====
 function onMyMonsterClick(zoneIndex) {
-  // Magia que apunta a mi propio monstruo
   if (pendingSpellTarget?.needsOwnTarget) {
     socket.emit('activate_spell_from_hand', {
       handIndex: pendingSpellTarget.handIndex,
@@ -347,16 +356,17 @@ socket.on('attack_waiting', ({ message }) => {
   $('errorMsg').textContent = message;
 });
 
-// ===== VISOR DE CARTA GRANDE =====
+// ===== VISOR DE CARTA GIGANTE (SIEMPRE VISIBLE) =====
 function showCardViewer(cardId) {
   const def = myState.cardDefs[cardId];
   if (!def) return;
 
-  const viewer = $('cardViewer');
-  viewer.classList.remove('hidden');
-
+  // Ya NO quitamos la clase hidden, porque el visor siempre está en pantalla
+  
   const isImg = typeof def.image === 'string' && def.image.startsWith('/');
   const frame = $('viewerImg').parentElement;
+  
+  // Limpiamos el marco y ponemos la nueva imagen o emoji
   frame.innerHTML = '';
 
   if (isImg) {
@@ -372,6 +382,7 @@ function showCardViewer(cardId) {
     frame.appendChild(emoji);
   }
 
+  // Actualizamos los textos de la derecha
   $('viewerName').textContent = def.name || 'Carta';
   $('viewerType').textContent = 'Tipo: ' + (def.type || '—');
 
@@ -383,13 +394,3 @@ function showCardViewer(cardId) {
 
   $('viewerDesc').textContent = def.description || 'Sin descripción.';
 }
-
-$('viewerClose').onclick = () => {
-  $('cardViewer').classList.add('hidden');
-};
-
-$('cardViewer').onclick = (e) => {
-  if (e.target.id === 'cardViewer') {
-    $('cardViewer').classList.add('hidden');
-  }
-};
