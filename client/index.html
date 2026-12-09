@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>⚔️ Duelo de Reinos</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ===== LOBBY ===== -->
+  <div id="lobby">
+    <h1>⚔️ Duelo de Reinos</h1>
+    <p>Duelo de cartas para 3 jugadores.</p>
+    <input id="nameInput" placeholder="Tu nombre de duelista" maxlength="16" />
+    <button id="joinBtn">Buscar duelo</button>
+    <p id="status"></p>
+  </div>
+
+  <!-- ===== JUEGO ===== -->
+  <div id="game" class="hidden">
+
+    <!-- Rivales (se renderizan dinámicamente) -->
+    <div id="opponentsContainer"></div>
+
+    <!-- Centro: turno, fase y botones -->
+    <div class="middle">
+      <div id="turnInfo">—</div>
+      <div id="phaseInfo">Fase: —</div>
+      <div class="phase-buttons">
+        <button data-phase="main1">Main 1</button>
+        <button data-phase="battle">Batalla</button>
+        <button data-phase="main2">Main 2</button>
+        <button id="endTurnBtn">Terminar turno</button>
+      </div>
+      <p id="errorMsg" class="error"></p>
+    </div>
+
+    <!-- Tú -->
+    <div class="panel you-panel">
+      <div id="yourMonsters" class="zone-row"></div>
+      <div id="yourSpells" class="zone-row small"></div>
+      <div class="panel-header">
+        <span id="yourName">Tú</span>
+        <span>LP: <strong id="yourLp">8000</strong></span>
+        <span>Mazo: <strong id="yourDeck">0</strong></span>
+      </div>
+      <div id="hand" class="hand-row"></div>
+    </div>
+
+  </div>
+
+  <!-- ===== MODAL DE RESPUESTA A ATAQUE ===== -->
+  <div id="responseModal" class="hidden modal">
+    <div class="modal-content">
+      <h3>⚔️ Te atacan. ¿Activas una trampa?</h3>
+      <div id="responseList"></div>
+      <button id="passResponseBtn">Pasar (no hacer nada)</button>
+    </div>
+  </div>
+
+  <!-- ===== VISOR DE CARTA GRANDE ===== -->
+  <div id="cardViewer" class="hidden">
+    <div class="viewer-card">
+      <div class="viewer-img-frame">
+        <img id="viewerImg" src="" alt="" class="viewer-img" />
+      </div>
+      <div class="viewer-info">
+        <h3 id="viewerName">Carta</h3>
+        <p id="viewerType">Tipo</p>
+        <p id="viewerStats">ATK / DEF / Nivel</p>
+        <p id="viewerDesc">Descripción</p>
+      </div>
+      <button id="viewerClose">✕ Cerrar</button>
+    </div>
+  </div>
+
+  <!-- ===== OVERLAY DE VICTORIA ===== -->
+  <div id="overlay" class="hidden">
+    <h2 id="overlayText"></h2>
+    <div id="rankingList"></div>
+    <button onclick="location.reload()">Jugar otra vez</button>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>
