@@ -413,5 +413,9 @@ io.on('connection', (socket) => {
   });
 });
 
+// Si estamos en Vercel, exportamos la app (Vercel la ejecuta como función)
+// Si estamos en local, hacemos listen normal
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Duelo de Reinos en http://localhost:${PORT}`));
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Duelo de Reinos en el puerto ${PORT}`);
+});
