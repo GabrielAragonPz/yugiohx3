@@ -17,40 +17,59 @@
     <p id="status"></p>
   </div>
 
-  <!-- ===== JUEGO ===== -->
-  <div id="game" class="hidden">
+  <!-- ===== CONTENEDOR PRINCIPAL (Lado a lado) ===== -->
+  <div id="mainLayout" class="hidden">
+    
+    <!-- COLUMNA IZQUIERDA: Tablero de juego -->
+    <div id="game">
+      <!-- Rivales (se renderizan dinámicamente) -->
+      <div id="opponentsContainer"></div>
 
-    <!-- Rivales (se renderizan dinámicamente) -->
-    <div id="opponentsContainer"></div>
-
-    <!-- Centro: turno, fase y botones -->
-    <div class="middle">
-      <div id="turnInfo">—</div>
-      <div id="phaseInfo">Fase: —</div>
-      <div class="phase-buttons">
-        <button data-phase="main1">Main 1</button>
-        <button data-phase="battle">Batalla</button>
-        <button data-phase="main2">Main 2</button>
-        <button id="endTurnBtn">Terminar turno</button>
+      <!-- Centro: turno, fase y botones -->
+      <div class="middle">
+        <div id="turnInfo">—</div>
+        <div id="phaseInfo">Fase: —</div>
+        <div class="phase-buttons">
+          <button data-phase="main1">Main 1</button>
+          <button data-phase="battle">Batalla</button>
+          <button data-phase="main2">Main 2</button>
+          <button id="endTurnBtn">Terminar turno</button>
+        </div>
+        <p id="errorMsg" class="error"></p>
       </div>
-      <p id="errorMsg" class="error"></p>
+
+      <!-- Tú -->
+      <div class="panel you-panel">
+        <div id="yourMonsters" class="zone-row"></div>
+        <div id="yourSpells" class="zone-row small"></div>
+        <div class="panel-header">
+          <span id="yourName">Tú</span>
+          <span>LP: <strong id="yourLp">8000</strong></span>
+          <span>Mazo: <strong id="yourDeck">0</strong></span>
+        </div>
+        <div id="hand" class="hand-row"></div>
+      </div>
     </div>
 
-    <!-- Tú -->
-    <div class="panel you-panel">
-      <div id="yourMonsters" class="zone-row"></div>
-      <div id="yourSpells" class="zone-row small"></div>
-      <div class="panel-header">
-        <span id="yourName">Tú</span>
-        <span>LP: <strong id="yourLp">8000</strong></span>
-        <span>Mazo: <strong id="yourDeck">0</strong></span>
+    <!-- COLUMNA DERECHA: Visor de carta gigante (Siempre visible) -->
+    <div id="cardViewer">
+      <div class="viewer-card">
+        <div class="viewer-img-frame">
+          <!-- Muestra el dorso por defecto hasta que toques una carta -->
+          <img id="viewerImg" src="/img/card_back.png" alt="Dorso" class="viewer-img" />
+        </div>
+        <div class="viewer-info">
+          <h3 id="viewerName">Duelo de Reinos</h3>
+          <p id="viewerType">Toca una carta para ver su información</p>
+          <p id="viewerStats"></p>
+          <p id="viewerDesc"></p>
+        </div>
       </div>
-      <div id="hand" class="hand-row"></div>
     </div>
 
   </div>
 
-  <!-- ===== MODAL DE RESPUESTA A ATAQUE ===== -->
+  <!-- ===== MODAL DE RESPUESTA A ATAQUE (TRAMPAS) ===== -->
   <div id="responseModal" class="hidden modal">
     <div class="modal-content">
       <h3>⚔️ Te atacan. ¿Activas una trampa?</h3>
@@ -58,23 +77,6 @@
       <button id="passResponseBtn">Pasar (no hacer nada)</button>
     </div>
   </div>
-
-  <!-- ===== VISOR DE CARTA GRANDE ===== -->
-  <div id="cardViewer" class="hidden">
-    <div class="viewer-card">
-      <div class="viewer-img-frame">
-        <img id="viewerImg" src="" alt="" class="viewer-img" />
-      </div>
-      <div class="viewer-info">
-        <h3 id="viewerName">Carta</h3>
-        <p id="viewerType">Tipo</p>
-        <p id="viewerStats">ATK / DEF / Nivel</p>
-        <p id="viewerDesc">Descripción</p>
-      </div>
-      <button id="viewerClose">✕ Cerrar</button>
-    </div>
-  </div>
-
   <!-- ===== OVERLAY DE VICTORIA ===== -->
   <div id="overlay" class="hidden">
     <h2 id="overlayText"></h2>
