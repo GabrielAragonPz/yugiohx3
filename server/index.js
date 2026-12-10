@@ -5,7 +5,7 @@ const { Server } = require('socket.io');
 const path = require('path');
 const { GameState } = require('./game/GameState');
 const { CARD_DEFS, CARD_TYPES } = require('./game/cards');
-const { canNormalSummon, canSetSpell, canActivateSpell, canAttack } = require('./game/rules');
+const { canNormalSummon, canSetSpell, canActivateSpell, canAttack, canChangePosition } = require('./game/rules');
 const { EFFECTS, getMonsterId } = require('./game/effects');
 
 const app = express();
@@ -30,12 +30,17 @@ function getMonsterAtk(monster) {
   const bonus = (typeof monster === 'object' && monster.atkBonus) ? monster.atkBonus : 0;
   return card.atk + bonus;
 }
+function getMonsterDef(monster) {
+  const card = getMonsterCard(monster);
+  if (!card) return 0;
+  return card.def;
+}
 function getMonsterIdUtil(monster) {
   if (!monster) return null;
   return typeof monster === 'string' ? monster : monster.id;
 }
 
-// ===== Destruir monstruo (dispara on_destroy_*) =====
+// ===== Destruir monstruo =====
 function destroyMonster(game, ownerId, zoneIndex) {
   const owner = game.players[ownerId];
   if (!owner) return;
@@ -70,19 +75,46 @@ function resolveAttack(game, roomId) {
 
   const me = game.players[atk.attackerId];
   const target = game.players[atk.targetPlayerId];
-  const atkValue = getMonsterAtk(me.monsters[atk.zoneIndex]);
+  
+  const attackerMonster = me.monsters[atk.zoneIndex];
+  if (!attackerMonster || attackerMonster.position === 'defense') {
+    game.pendingAttack = null;
+    return; // Por seguridad, no atacar si está en defensa
+  }
+
+  const atkValue = getMonsterAtk(attackerMonster);
 
   if (atk.direct) {
     target.lp -= atkValue;
   } else {
-    const defValue = getMonsterAtk(target.monsters[atk.targetZoneIndex]);
+    let targetMonster = target.monsters[atk.targetZoneIndex];
+    
+    // Si el monstruo defensor está boca abajo, se revela (cambia a defensa boca arriba)
+    if (targetMonster.faceDown) {
+      targetMonster.faceDown = false;
+      targetMonster.position = 'defense';
+    }
+
+    const defValue = (targetMonster.position === 'defense') 
+                     ? getMonsterDef(targetMonster) 
+                     : getMonsterAtk(targetMonster);
+
     if (atkValue > defValue) {
+      // El atacante gana
       destroyMonster(game, atk.targetPlayerId, atk.targetZoneIndex);
-      target.lp -= (atkValue - defValue);
+      // Si el defensor estaba en ataque, hay daño de batalla
+      if (targetMonster.position === 'attack') {
+        target.lp -= (atkValue - defValue);
+      }
     } else if (atkValue < defValue) {
+      // El defensor gana
       destroyMonster(game, atk.attackerId, atk.zoneIndex);
-      me.lp -= (defValue - atkValue);
+      // Si el defensor estaba en ataque, el atacante recibe daño
+      if (targetMonster.position === 'attack') {
+        me.lp -= (defValue - atkValue);
+      }
     } else {
+      // Empate
       destroyMonster(game, atk.attackerId, atk.zoneIndex);
       destroyMonster(game, atk.targetPlayerId, atk.targetZoneIndex);
     }
@@ -96,20 +128,14 @@ function resolveAttack(game, roomId) {
   broadcastState(game, roomId);
 }
 
-// ===== Comprobar fin de juego (gana el de más LP) =====
+// ===== Comprobar fin de juego =====
 function checkGameEnd(game) {
   if (game.winner) return;
 
   const finish = () => {
-    const ranking = [...game.playerOrder].sort(
-      (a, b) => game.players[b].lp - game.players[a].lp
-    );
+    const ranking = [...game.playerOrder].sort((a, b) => game.players[b].lp - game.players[a].lp);
     game.winner = ranking[0];
-    game.ranking = ranking.map(id => ({
-      id,
-      name: game.players[id].name,
-      lp: game.players[id].lp,
-    }));
+    game.ranking = ranking.map(id => ({ id, name: game.players[id].name, lp: game.players[id].lp }));
   };
 
   const alive = game.playerOrder.filter(id => game.players[id].lp > 0);
@@ -124,9 +150,7 @@ function broadcastState(game, roomId) {
   if (!roomSockets) return;
 
   game.playerOrder.forEach(pid => {
-    const target = [...roomSockets]
-      .map(id => io.sockets.sockets.get(id))
-      .find(s => s && s.id === pid);
+    const target = [...roomSockets].map(id => io.sockets.sockets.get(id)).find(s => s && s.id === pid);
     if (target) target.emit('state_update', game.viewFor(pid));
   });
 }
@@ -135,7 +159,6 @@ function broadcastState(game, roomId) {
 io.on('connection', (socket) => {
   console.log('Conectado:', socket.id);
 
-  // ===== Emparejamiento =====
   socket.on('join_queue', ({ name }) => {
     socket.playerName = name || 'Duelista';
     waitingPlayers.push(socket);
@@ -149,9 +172,7 @@ io.on('connection', (socket) => {
       const roomId = `duel_${players.map(p => p.id).join('_')}`;
       players.forEach(p => p.join(roomId));
 
-      const game = new GameState(
-        players.map(p => ({ id: p.id, name: p.playerName }))
-      );
+      const game = new GameState(players.map(p => ({ id: p.id, name: p.playerName })));
       games.set(roomId, game);
 
       players.forEach(p => {
@@ -160,14 +181,10 @@ io.on('connection', (socket) => {
       });
       broadcastState(game, roomId);
     } else {
-      waitingPlayers.forEach(p => p.emit('waiting', {
-        count: waitingPlayers.length,
-        needed: PLAYERS_PER_GAME,
-      }));
+      waitingPlayers.forEach(p => p.emit('waiting', { count: waitingPlayers.length, needed: PLAYERS_PER_GAME }));
     }
   }
 
-  // ===== Inicio de turno (robo automático) =====
   socket.on('start_turn', () => {
     const game = games.get(socket.roomId);
     if (!game || game.turnPlayer !== socket.id) return;
@@ -175,7 +192,6 @@ io.on('connection', (socket) => {
     const p = game.players[socket.id];
     const drawn = p.draw();
     if (drawn === null) {
-      // Deck out: ese jugador pierde
       p.lp = 0;
       checkGameEnd(game);
       if (!game.winner) game.nextTurn();
@@ -187,8 +203,8 @@ io.on('connection', (socket) => {
     broadcastState(game, socket.roomId);
   });
 
-  // ===== Invocación normal =====
-  socket.on('normal_summon', ({ handIndex, zoneIndex, tributeZones = [] }) => {
+  // ===== Invocación (Ataque o Defensa) =====
+  socket.on('normal_summon', ({ handIndex, zoneIndex, tributeZones = [], position = 'attack' }) => {
     const game = games.get(socket.roomId);
     if (!game) return;
 
@@ -196,81 +212,88 @@ io.on('connection', (socket) => {
     if (!check.ok) return socket.emit('error_msg', check.msg);
 
     const p = game.players[socket.id];
-    for (const z of tributeZones) {
-      destroyMonster(game, socket.id, z);
-    }
+    for (const z of tributeZones) destroyMonster(game, socket.id, z);
 
     const cardId = p.hand.splice(handIndex, 1)[0];
-    p.monsters[zoneIndex] = cardId;
+    
+    // Guardamos el monstruo como objeto con posición
+    p.monsters[zoneIndex] = { 
+      id: cardId, 
+      position: position, 
+      faceDown: (position === 'defense'), // Si es defensa, va boca abajo
+      summonedThisTurn: true 
+    };
     p.normalSummoned = true;
 
-    // Disparar efecto on_summon_*
     const card = CARD_DEFS[cardId];
     if (card.effectKey && card.effectKey.startsWith('on_summon_')) {
       const fn = EFFECTS[card.effectKey];
       if (fn) fn({ game, player: p, cardId, zoneIndex });
     }
-
     broadcastState(game, socket.roomId);
   });
 
-  // ===== Colocar magia/trampa boca abajo =====
-  socket.on('set_spell', ({ handIndex, zoneIndex }) => {
+  // ===== Cambiar Posición (Ataque <-> Defensa) =====
+  socket.on('change_position', ({ zoneIndex }) => {
     const game = games.get(socket.roomId);
     if (!game) return;
-
-    const check = canSetSpell(game, socket.id, handIndex, zoneIndex);
+    const check = canChangePosition(game, socket.id, zoneIndex);
     if (!check.ok) return socket.emit('error_msg', check.msg);
 
     const p = game.players[socket.id];
-    const cardId = p.hand.splice(handIndex, 1)[0];
-    p.spells[zoneIndex] = cardId;
-
-    const card = CARD_DEFS[cardId];
-    if (card.type === CARD_TYPES.TRAP) p.trapSetThisTurn.push(zoneIndex);
-
+    const monster = p.monsters[zoneIndex];
+    
+    monster.position = monster.position === 'attack' ? 'defense' : 'attack';
+    if (monster.position === 'attack') monster.faceDown = false;
+    else monster.faceDown = true; // Si pasa a defensa, se voltea boca abajo (opcional, pero clásico)
+    
+    monster.changedPositionThisTurn = true;
     broadcastState(game, socket.roomId);
   });
 
-  // ===== Activar magia desde la mano =====
+  socket.on('set_spell', ({ handIndex, zoneIndex }) => {
+    const game = games.get(socket.roomId);
+    if (!game) return;
+    const check = canSetSpell(game, socket.id, handIndex, zoneIndex);
+    if (!check.ok) return socket.emit('error_msg', check.msg);
+    const p = game.players[socket.id];
+    const cardId = p.hand.splice(handIndex, 1)[0];
+    p.spells[zoneIndex] = cardId;
+    const card = CARD_DEFS[cardId];
+    if (card.type === CARD_TYPES.TRAP) p.trapSetThisTurn.push(zoneIndex);
+    broadcastState(game, socket.roomId);
+  });
+
   socket.on('activate_spell_from_hand', ({ handIndex, targetZoneIndex, targetPlayerId }) => {
     const game = games.get(socket.roomId);
     if (!game) return;
-
     if (game.turnPlayer !== socket.id) return socket.emit('error_msg', 'No es tu turno');
-    if (!['main1', 'main2'].includes(game.phase))
-      return socket.emit('error_msg', 'Solo en Main 1 o Main 2');
+    if (!['main1', 'main2'].includes(game.phase)) return socket.emit('error_msg', 'Solo en Main 1 o Main 2');
 
     const p = game.players[socket.id];
     const cardId = p.hand[handIndex];
     if (!cardId) return socket.emit('error_msg', 'Carta inválida');
-
     const card = CARD_DEFS[cardId];
-    if (card.type !== CARD_TYPES.SPELL)
-      return socket.emit('error_msg', 'No es magia');
+    if (card.type !== CARD_TYPES.SPELL) return socket.emit('error_msg', 'No es magia');
 
     const fn = EFFECTS[card.effectKey];
     if (!fn) return socket.emit('error_msg', 'Efecto no implementado');
 
     const result = fn({
-      game,
-      player: p,
+      game, player: p,
       opponent: targetPlayerId ? game.players[targetPlayerId] : null,
       targetZoneIndex,
     });
     if (!result.ok) return socket.emit('error_msg', result.msg);
-
     p.hand.splice(handIndex, 1);
     p.graveyard.push(cardId);
     checkGameEnd(game);
     broadcastState(game, socket.roomId);
   });
 
-  // ===== Activar magia/trampa colocada =====
   socket.on('activate_spell', ({ zoneIndex }) => {
     const game = games.get(socket.roomId);
     if (!game) return;
-
     const check = canActivateSpell(game, socket.id, zoneIndex);
     if (!check.ok) return socket.emit('error_msg', check.msg);
 
@@ -289,7 +312,6 @@ io.on('connection', (socket) => {
     broadcastState(game, socket.roomId);
   });
 
-  // ===== Cambio de fase =====
   socket.on('change_phase', ({ phase }) => {
     const game = games.get(socket.roomId);
     if (!game || game.turnPlayer !== socket.id) return;
@@ -297,25 +319,17 @@ io.on('connection', (socket) => {
     broadcastState(game, socket.roomId);
   });
 
-  // ===== Declarar ataque =====
   socket.on('attack', ({ targetPlayerId, zoneIndex, targetZoneIndex, direct }) => {
     const game = games.get(socket.roomId);
     if (!game) return;
-
     const check = canAttack(game, socket.id, targetPlayerId, zoneIndex, targetZoneIndex, direct);
     if (!check.ok) return socket.emit('error_msg', check.msg);
 
     game.pendingAttack = {
-      attackerId: socket.id,
-      targetPlayerId,
-      zoneIndex,
-      targetZoneIndex,
-      direct,
-      defenderId: targetPlayerId,
-      negated: false,
+      attackerId: socket.id, targetPlayerId, zoneIndex, targetZoneIndex, direct,
+      defenderId: targetPlayerId, negated: false,
     };
 
-    // Notificar al defensor sus trampas activables
     const defender = game.players[targetPlayerId];
     const activableTraps = defender.spells
       .map((cardId, idx) => ({ cardId, idx }))
@@ -326,21 +340,16 @@ io.on('connection', (socket) => {
       });
 
     const roomSockets = io.sockets.adapter.rooms.get(socket.roomId);
-    const defenderSocket = [...roomSockets]
-      .map(id => io.sockets.sockets.get(id))
-      .find(s => s && s.id === targetPlayerId);
+    const defenderSocket = [...roomSockets].map(id => io.sockets.sockets.get(id)).find(s => s && s.id === targetPlayerId);
 
     if (defenderSocket) {
       defenderSocket.emit('attack_declared', {
-        attackerId: socket.id,
-        attackerName: game.players[socket.id].name,
-        activableTraps,
+        attackerId: socket.id, attackerName: game.players[socket.id].name, activableTraps,
       });
     }
     socket.emit('attack_waiting', { message: 'Esperando respuesta del rival...' });
   });
 
-  // ===== Defensor activa trampa =====
   socket.on('respond_trap', ({ zoneIndex }) => {
     const game = games.get(socket.roomId);
     if (!game || !game.pendingAttack) return;
@@ -349,21 +358,12 @@ io.on('connection', (socket) => {
     const defender = game.players[socket.id];
     const cardId = defender.spells[zoneIndex];
     if (!cardId) return socket.emit('error_msg', 'Zona vacía');
-
     const card = CARD_DEFS[cardId];
-    if (card.type !== CARD_TYPES.TRAP)
-      return socket.emit('error_msg', 'No es trampa');
-    if (defender.trapSetThisTurn.includes(zoneIndex))
-      return socket.emit('error_msg', 'No puedes activar esta trampa este turno');
+    if (card.type !== CARD_TYPES.TRAP) return socket.emit('error_msg', 'No es trampa');
+    if (defender.trapSetThisTurn.includes(zoneIndex)) return socket.emit('error_msg', 'No puedes activar esta trampa este turno');
 
     const fn = EFFECTS[card.effectKey];
-    if (fn) {
-      fn({
-        game,
-        player: defender,
-        attacker: game.players[game.pendingAttack.attackerId],
-      });
-    }
+    if (fn) fn({ game, player: defender, attacker: game.players[game.pendingAttack.attackerId] });
     defender.spells[zoneIndex] = null;
     defender.graveyard.push(cardId);
 
@@ -376,7 +376,6 @@ io.on('connection', (socket) => {
     }
   });
 
-  // ===== Defensor pasa =====
   socket.on('pass_response', () => {
     const game = games.get(socket.roomId);
     if (!game || !game.pendingAttack) return;
@@ -384,7 +383,6 @@ io.on('connection', (socket) => {
     resolveAttack(game, socket.roomId);
   });
 
-  // ===== Terminar turno =====
   socket.on('end_turn', () => {
     const game = games.get(socket.roomId);
     if (!game || game.turnPlayer !== socket.id) return;
@@ -393,13 +391,10 @@ io.on('connection', (socket) => {
     broadcastState(game, socket.roomId);
   });
 
-  // ===== Desconexión =====
   socket.on('disconnect', () => {
     console.log('Desconectado:', socket.id);
-
     const idx = waitingPlayers.indexOf(socket);
     if (idx >= 0) waitingPlayers.splice(idx, 1);
-
     if (socket.roomId) {
       const game = games.get(socket.roomId);
       if (game) {
@@ -413,9 +408,5 @@ io.on('connection', (socket) => {
   });
 });
 
-// Si estamos en Vercel, exportamos la app (Vercel la ejecuta como función)
-// Si estamos en local, hacemos listen normal
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Duelo de Reinos en el puerto ${PORT}`);
-});
+server.listen(PORT, '0.0.0.0', () => console.log(`Duelo de Reinos en el puerto ${PORT}`));

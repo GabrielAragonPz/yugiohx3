@@ -107,3 +107,19 @@ module.exports = {
   canAttack,
   getMonsterId,
 };
+function canChangePosition(game, playerId, zoneIndex) {
+  const p = game.players[playerId];
+  if (game.turnPlayer !== playerId) return { ok: false, msg: 'No es tu turno' };
+  if (!['main1', 'main2'].includes(game.phase)) return { ok: false, msg: 'Solo en Main 1 o 2' };
+  
+  const monster = p.monsters[zoneIndex];
+  if (!monster) return { ok: false, msg: 'No hay monstruo aquí' };
+
+  // Si el monstruo se invocó este turno, no puede cambiar de posición
+  if (monster.summonedThisTurn) return { ok: false, msg: 'Se invocó este turno, no puede cambiar' };
+  if (monster.changedPositionThisTurn) return { ok: false, msg: 'Ya cambió de posición este turno' };
+
+  return { ok: true };
+}
+
+module.exports = { canNormalSummon, canSetSpell, canActivateSpell, canAttack, getMonsterId, canChangePosition };
