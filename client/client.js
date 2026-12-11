@@ -1,12 +1,16 @@
-// Para los rivales:
-$(`oppDeck_${i}`).textContent = opp.deckCount;
-$(`oppGy_${i}`).textContent = opp.graveyard.length;
-$(`oppExtra_${i}`).textContent = opp.extraDeckCount;
+// Inside render()
+const opp1 = myState.opponents[0];
+const opp2 = myState.opponents[1];
 
-// Para ti:
-$('yourDeck').textContent = me.deckCount;
-$('yourGy').textContent = me.graveyard.length;
-$('yourExtra').textContent = me.extraDeckCount;
-$('yourLp').textContent = me.lp + ' LP';
-$('oppLp_1').textContent = myState.opponents[0]?.lp + ' LP' || '0 LP';
-$('oppLp_2').textContent = myState.opponents[1]?.lp + ' LP' || '0 LP';
+if (opp1) {
+    $('oppPanel_1').style.display = 'flex';
+    $('oppName_1').textContent = opp1.name;
+    $('oppLp_1').textContent = opp1.lp + ' LP';
+    $('oppDeck_1').textContent = opp1.deckCount;
+    $('oppGy_1').textContent = opp1.graveyard.length;
+    $('oppExtra_1').textContent = opp1.extraDeckCount;
+    // ... render zones
+} else {
+    $('oppPanel_1').style.display = 'none';
+}
+// same for opp2
