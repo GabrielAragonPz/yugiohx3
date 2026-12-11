@@ -1,118 +1,139 @@
 * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-body { background: #111; color: #eee; margin: 0; padding: 1rem; min-height: 100vh; }
+body { 
+  background: #050a15; /* Fondo oscuro espacial */
+  background-image: radial-gradient(circle at center, #112240 0%, #000000 100%);
+  color: #eee; margin: 0; padding: 1rem; min-height: 100vh; 
+  overflow: hidden;
+}
 .hidden { display: none !important; }
 
-/* ===== Lobby ===== */
+/* Lobby (Igual) */
 #lobby { max-width: 420px; margin: 4rem auto; text-align: center; }
 #lobby h1 { font-size: 2.2rem; color: #f5c518; text-shadow: 0 0 10px #f5c518; }
 #lobby input { padding: .7rem; width: 80%; margin: .5rem 0; border-radius: 6px; border: none; }
 button { background: #e94560; color: #fff; border: none; padding: .55rem .9rem; border-radius: 6px; cursor: pointer; font-weight: bold; }
-button:hover { background: #c73650; }
 
 /* Layout Principal */
-#mainLayout { display: flex; gap: 1rem; align-items: flex-start; justify-content: center; max-width: 1500px; margin: 0 auto; }
+#mainLayout { display: flex; gap: 1rem; align-items: flex-start; justify-content: center; max-width: 1500px; margin: 0 auto; height: 90vh; }
 
-/* ===== EL TABLERO (Mesa de Duelo en Grid) ===== */
+/* ===== EL TABLERO 3D ===== */
 #game {
   flex: 1;
-  display: grid;
-  grid-template-columns: 1fr 250px 1fr;
-  grid-template-rows: auto 1fr auto;
-  gap: 15px;
-  max-width: 1100px;
-  min-height: 750px;
-  /* Fondo de fieltro verde */
-  background: radial-gradient(circle, #2e7d32 0%, #1b5e20 60%, #0a2e0c 100%);
-  border-radius: 30px;
-  border: 8px solid #3e2723;
-  box-shadow: inset 0 0 50px rgba(0,0,0,0.8), 0 10px 30px rgba(0,0,0,0.7);
-  padding: 20px;
+  position: relative;
+  max-width: 1200px;
+  height: 100%;
+  perspective: 1200px; /* Da el efecto 3D */
 }
 
-/* Centro de la mesa (Fases) */
+/* Logo Central */
+.center-logo {
+  position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%);
+  z-index: 1; opacity: 0.3;
+}
+.eye-shape { font-size: 8rem; filter: drop-shadow(0 0 20px #4a9fe0); }
+
+/* ===== PANEL DE FASES (Derecha) ===== */
 .middle {
-  grid-column: 2;
-  grid-row: 2;
-  justify-self: center;
-  align-self: center;
-  background: rgba(0, 0, 0, 0.7); padding: 1rem; border-radius: 50%;
-  border: 4px solid #f5c518; text-align: center; width: 220px; height: 220px;
-  display: flex; flex-direction: column; justify-content: center; align-items: center;
-  box-shadow: 0 0 20px rgba(245, 197, 24, 0.4);
+  position: absolute; bottom: 2%; right: 2%; z-index: 20;
+  background: rgba(0, 15, 30, 0.9); padding: 1rem; border-radius: 10px;
+  border: 2px solid #4a9fe0; text-align: center; width: 200px;
+  box-shadow: 0 0 15px rgba(74, 159, 224, 0.5);
 }
-.phase-buttons { display: flex; flex-direction: column; width: 100%; gap: 4px; margin-top: 8px; }
-.phase-buttons button { font-size: .8rem; padding: .3rem; background: #4a9fe0; color: #fff; }
-#turnInfo { font-weight: bold; font-size: 1.1rem; margin-bottom: 4px; text-shadow: 0 0 5px #fff; }
-#phaseInfo { font-size: .9rem; color: #ccc; }
-.error { color: #ff6b6b; font-size: .8rem; margin-top: 5px; min-height: 20px; font-weight: bold; }
+.phase-buttons { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
+.phase-buttons button { background: #112240; border: 1px solid #4a9fe0; color: #fff; padding: 6px; transition: 0.2s; }
+.phase-buttons button:hover { background: #4a9fe0; color: #000; }
+#turnInfo { font-weight: bold; color: #4a9fe0; text-transform: uppercase; }
+.error { color: #ff6b6b; font-size: .8rem; margin-top: 5px; font-weight: bold; }
 
-/* Paneles de los jugadores */
-.arena-panel {
-  background: rgba(0, 0, 0, 0.5);
-  border-radius: 15px; padding: 10px;
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+/* ===== PANELES DE JUGADORES (3D) ===== */
+.player-panel {
+  position: absolute;
+  display: flex; flex-direction: column;
+  transition: transform 0.5s;
 }
-.panel-header { display: flex; justify-content: space-between; font-size: .9rem; margin-bottom: .5rem; font-weight: bold; color: #f5c518; }
-.opponent-panel { border-color: #c73650; }
-.you-panel { border-color: #4a9fe0; }
 
-/* Posiciones en el Grid */
-#oppPanel_1 { grid-column: 1; grid-row: 1; align-self: start; }
-#oppPanel_2 { grid-column: 3; grid-row: 1; align-self: start; }
-.you-panel { grid-column: 1 / -1; grid-row: 3; align-self: end; }
+/* Rival 1 - Izquierda (Inclinado) */
+.rival-1 {
+  top: 5%; left: 2%;
+  transform: rotateZ(10deg) rotateY(20deg) rotateX(10deg);
+}
 
-/* Estructura del Tablero */
-.board-layout { display: flex; gap: 10px; align-items: center; justify-content: center; }
+/* Rival 2 - Derecha (Inclinado) */
+.rival-2 {
+  top: 5%; right: 15%; /* Ajustado para no tapar el panel de fases */
+  transform: rotateZ(-10deg) rotateY(-20deg) rotateX(10deg);
+}
+
+/* Tú - Abajo (Plano o ligeramente inclinado) */
+.you-player {
+  bottom: 2%; left: 50%;
+  transform: translateX(-50%) rotateX(5deg);
+  width: 700px;
+  z-index: 10;
+}
+
+/* ===== ÁREAS DE AVATAR Y LP ===== */
+.avatar-box {
+  display: flex; align-items: center; gap: 10px; padding: 5px 15px;
+  background: rgba(0,0,0,0.7); border-radius: 30px; margin-bottom: 10px;
+}
+.avatar-placeholder { font-size: 2rem; }
+.player-info { display: flex; flex-direction: column; }
+.player-info span { font-size: 0.8rem; font-weight: bold; }
+.player-info strong { font-size: 1.2rem; }
+.blue-glow { border: 2px solid #00f; box-shadow: 0 0 10px #00f; color: #00f; }
+.purple-glow { border: 2px solid #a0f; box-shadow: 0 0 10px #a0f; color: #a0f; }
+.green-glow { border: 2px solid #0f0; box-shadow: 0 0 10px #0f0; color: #0f0; }
+
+/* ===== TABLERO DE ZONAS ===== */
+.board-area {
+  display: flex; gap: 10px; align-items: center; justify-content: center;
+  padding: 15px; border-radius: 15px;
+  background: rgba(0,0,0,0.4);
+}
+.blue-border { border: 2px solid #00f; box-shadow: inset 0 0 20px rgba(0,0,255,0.5), 0 0 20px #00f; }
+.purple-border { border: 2px solid #a0f; box-shadow: inset 0 0 20px rgba(170,0,255,0.5), 0 0 20px #a0f; }
+.green-border { border: 2px solid #0f0; box-shadow: inset 0 0 20px rgba(0,255,0,0.5), 0 0 20px #0f0; }
+
 .side-zones { display: flex; flex-direction: column; gap: 5px; }
 .main-zones { display: flex; flex-direction: column; gap: 5px; }
 
-/* ===== ZONAS (Ranuras para cartas) ===== */
-.zone-row { display: flex; gap: 4px; justify-content: center; }
+/* ===== ZONAS (Cartas vacías) ===== */
+.zone-row { display: flex; gap: 5px; }
 .zone {
-  width: 60px; height: 80px; border: 2px dashed rgba(255,255,255,0.3); border-radius: 6px;
+  width: 65px; height: 85px; border: 2px dashed rgba(255,255,255,0.2); border-radius: 4px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   font-size: .55rem; text-align: center; position: relative; overflow: hidden;
-  background: rgba(0,0,0,0.2); transition: all 0.2s;
+  background: rgba(0,0,0,0.3);
 }
-.zone.small { width: 60px; height: 50px; }
-.mini-zone { width: 45px; height: 45px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; font-size: .55rem; color: #888; }
-.zone.filled { border-style: solid; cursor: pointer; color: #fff; box-shadow: 0 0 10px rgba(255,255,255,0.2); }
-.zone.filled.spell { background: #2e7d32; border-color: #4caf50; }
-.zone.filled.trap { background: #6a1b9a; border-color: #9c27b0; }
-.zone.filled.monster { background: #c73650; border-color: #e94560; }
-.zone.filled:hover { filter: brightness(1.2); transform: scale(1.05); z-index: 2; }
-.zone-img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; }
+.zone.small { width: 65px; height: 55px; }
+.mini-zone { width: 50px; height: 50px; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; font-size: .5rem; color: #aaa; }
+.zone.filled { border-style: solid; cursor: pointer; color: #fff; }
+.zone.filled.monster { border-color: #f5c518; }
+.zone.filled:hover { filter: brightness(1.5); transform: scale(1.05); z-index: 2; }
+.zone-img { width: 100%; height: 100%; object-fit: cover; }
 
-/* ===== MODO DEFENSA (Rotación de 90 grados) ===== */
-.zone.defense .zone-img,
-.zone.defense span {
-  transform: rotate(90deg) scale(0.8);
-  transition: transform 0.3s ease;
-}
+/* ===== MODO DEFENSA ===== */
+.zone.defense .zone-img { transform: rotate(90deg) scale(0.8); transition: transform 0.3s; }
 .zone.defense::after {
-  content: '🛡️';
-  position: absolute;
-  bottom: 2px; right: 2px;
-  font-size: 1rem;
-  text-shadow: 0 0 5px #000;
+  content: '🛡️'; position: absolute; bottom: 2px; right: 2px; font-size: 1rem;
 }
 
-/* ===== Mano ===== */
-.hand-row { display: flex; gap: 8px; justify-content: center; margin-top: 15px; flex-wrap: wrap; min-height: 120px; }
+/* ===== MANO ===== */
+.hand-row { display: flex; gap: 8px; justify-content: center; margin-top: 10px; flex-wrap: wrap; min-height: 120px; }
 .card {
   width: 80px; height: 115px; background: #f5c518; border-radius: 6px;
   cursor: pointer; display: flex; flex-direction: column; align-items: center;
   border: 2px solid #8b6914; padding: 2px; transition: transform 0.2s;
   box-shadow: 0 4px 8px rgba(0,0,0,0.5);
 }
-.card:hover { transform: translateY(-8px) scale(1.05); box-shadow: 0 10px 20px rgba(255,255,255,0.3); z-index: 10; }
-.card.selected { outline: 3px solid #4a9fe0; transform: translateY(-8px); }
+.card:hover { transform: translateY(-10px) scale(1.1); z-index: 10; box-shadow: 0 0 20px #fff; }
+.card.selected { outline: 3px solid #4a9fe0; transform: translateY(-10px); }
 .card-frame { width: 100%; height: 60px; background: #111; overflow: hidden; border-radius: 3px; }
-.card-name { font-size: .5rem; font-weight: bold; margin-top: 3px; text-align: center; line-height: 1.1; color: #000;}
+.card-name { font-size: .5rem; font-weight: bold; margin-top: 3px; text-align: center; color: #000;}
 .stats { font-size: .45rem; font-weight: bold; color: #333; }
 
-/* ===== Visor Fijo ===== */
+/* Visor Fijo */
 #cardViewer { width: 300px; flex-shrink: 0; position: sticky; top: 1rem; }
 .viewer-card { background: #d99a00; border-radius: 12px; padding: 10px; border: 4px solid #8b6914; box-shadow: 0 0 20px rgba(0,0,0,0.8); }
 .viewer-img-frame { width: 100%; height: 380px; background: #111; border-radius: 8px; overflow: hidden; }
@@ -120,7 +141,6 @@ button:hover { background: #c73650; }
 .viewer-info { text-align: center; margin-top: 10px; color: #000; }
 .viewer-info h3 { margin: 0; font-size: 1.1rem; text-transform: uppercase; }
 .viewer-info p { margin: 3px 0; font-size: .8rem; }
-#viewerDesc { border-top: 1px solid rgba(0,0,0,0.2); padding-top: 5px; font-style: italic; }
 
 /* Modales y Overlay */
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: flex; align-items: center; justify-content: center; z-index: 200; }

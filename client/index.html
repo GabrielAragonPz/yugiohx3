@@ -8,7 +8,6 @@
 </head>
 <body>
 
-  <!-- ===== LOBBY ===== -->
   <div id="lobby">
     <h1>⚔️ Duelo de Reinos</h1>
     <p>Duelo de cartas para 3 jugadores.</p>
@@ -17,13 +16,17 @@
     <p id="status"></p>
   </div>
 
-  <!-- ===== CONTENEDOR PRINCIPAL ===== -->
   <div id="mainLayout" class="hidden">
     
-    <!-- TABLERO DE JUEGO (Mesa) -->
+    <!-- TABLERO DE JUEGO -->
     <div id="game">
       
-      <!-- Centro (Fases y Turno) -->
+      <!-- Logo Central (Ojo de Millennium simulado) -->
+      <div class="center-logo">
+        <div class="eye-shape">👁️</div>
+      </div>
+
+      <!-- PANEL DE FASES (Derecha) -->
       <div class="middle" id="centerControls">
         <div id="turnInfo">—</div>
         <div id="phaseInfo">Fase: —</div>
@@ -31,73 +34,82 @@
           <button data-phase="main1">Main 1</button>
           <button data-phase="battle">Batalla</button>
           <button data-phase="main2">Main 2</button>
-          <button id="endTurnBtn">Terminar turno</button>
+          <button id="endTurnBtn">Fin de Turno</button>
         </div>
         <p id="errorMsg" class="error"></p>
       </div>
 
-      <!-- Rival 1 (Arriba Izquierda) -->
-      <div class="arena-panel opponent-panel" id="oppPanel_1">
-        <div class="panel-header">
-          <span id="oppName_1">Rival 1</span> 
-          <span>LP: <strong id="oppLp_1">8000</strong></span>
+      <!-- RIVAL 1 (Izquierda - Azul) -->
+      <div class="player-panel rival-1">
+        <div class="avatar-box blue-glow">
+          <div class="avatar-placeholder">👤</div>
+          <div class="player-info">
+            <span id="oppName_1">Rival 1</span>
+            <strong id="oppLp_1">8000 LP</strong>
+          </div>
         </div>
-        <div class="board-layout">
+        <div class="board-area blue-border">
           <div class="side-zones">
             <div class="zone mini-zone" id="oppExtra_1">Extra</div>
-            <div class="zone mini-zone" id="oppDeck_1">Deck</div>
-            <div class="zone mini-zone" id="oppGy_1">Cem.</div>
-          </div>
-          <div class="main-zones">
-            <div class="zone-row small" id="oppSpells_1"></div>
-            <div class="zone-row" id="oppMonsters_1"></div>
-          </div>
-          <div class="side-zones">
             <div class="zone mini-zone" id="oppField_1">Campo</div>
           </div>
+          <div class="main-zones">
+            <div class="zone-row" id="oppMonsters_1"></div>
+            <div class="zone-row small" id="oppSpells_1"></div>
+          </div>
+          <div class="side-zones">
+            <div class="zone mini-zone" id="oppGy_1">Cem.</div>
+            <div class="zone mini-zone" id="oppDeck_1">Deck</div>
+          </div>
         </div>
       </div>
 
-      <!-- Rival 2 (Arriba Derecha) -->
-      <div class="arena-panel opponent-panel" id="oppPanel_2">
-        <div class="panel-header">
-          <span id="oppName_2">Rival 2</span> 
-          <span>LP: <strong id="oppLp_2">8000</strong></span>
+      <!-- RIVAL 2 (Derecha - Morado) -->
+      <div class="player-panel rival-2">
+        <div class="avatar-box purple-glow">
+          <div class="avatar-placeholder">👤</div>
+          <div class="player-info">
+            <span id="oppName_2">Rival 2</span>
+            <strong id="oppLp_2">8000 LP</strong>
+          </div>
         </div>
-        <div class="board-layout">
+        <div class="board-area purple-border">
           <div class="side-zones">
             <div class="zone mini-zone" id="oppExtra_2">Extra</div>
-            <div class="zone mini-zone" id="oppDeck_2">Deck</div>
-            <div class="zone mini-zone" id="oppGy_2">Cem.</div>
+            <div class="zone mini-zone" id="oppField_2">Campo</div>
           </div>
           <div class="main-zones">
-            <div class="zone-row small" id="oppSpells_2"></div>
             <div class="zone-row" id="oppMonsters_2"></div>
+            <div class="zone-row small" id="oppSpells_2"></div>
           </div>
           <div class="side-zones">
-            <div class="zone mini-zone" id="oppField_2">Campo</div>
+            <div class="zone mini-zone" id="oppGy_2">Cem.</div>
+            <div class="zone mini-zone" id="oppDeck_2">Deck</div>
           </div>
         </div>
       </div>
 
-      <!-- Tú (Abajo) -->
-      <div class="arena-panel you-panel">
-        <div class="panel-header">
-          <span id="yourName">Tú</span> 
-          <span>LP: <strong id="yourLp">8000</strong></span>
+      <!-- TÚ (Abajo - Verde) -->
+      <div class="player-panel you-player">
+        <div class="avatar-box green-glow">
+          <div class="avatar-placeholder">🧑</div>
+          <div class="player-info">
+            <span id="yourName">Tú</span>
+            <strong id="yourLp">8000 LP</strong>
+          </div>
         </div>
-        <div class="board-layout">
+        <div class="board-area green-border">
           <div class="side-zones">
             <div class="zone mini-zone" id="yourExtra">Extra</div>
-            <div class="zone mini-zone" id="yourDeck">Deck</div>
-            <div class="zone mini-zone" id="yourGy">Cem.</div>
+            <div class="zone mini-zone" id="yourField">Campo</div>
           </div>
           <div class="main-zones">
-            <div class="zone-row small" id="yourSpells"></div>
             <div class="zone-row" id="yourMonsters"></div>
+            <div class="zone-row small" id="yourSpells"></div>
           </div>
           <div class="side-zones">
-            <div class="zone mini-zone" id="yourField">Campo</div>
+            <div class="zone mini-zone" id="yourGy">Cem.</div>
+            <div class="zone mini-zone" id="yourDeck">Deck</div>
           </div>
         </div>
         <!-- Mano -->
@@ -123,7 +135,7 @@
 
   </div>
 
-  <!-- ===== MODAL DE RESPUESTA A ATAQUE (TRAMPAS) ===== -->
+  <!-- MODAL Y OVERLAY -->
   <div id="responseModal" class="hidden modal">
     <div class="modal-content">
       <h3>⚔️ Te atacan. ¿Activas una trampa?</h3>
@@ -132,7 +144,6 @@
     </div>
   </div>
 
-  <!-- ===== OVERLAY DE VICTORIA ===== -->
   <div id="overlay" class="hidden">
     <h2 id="overlayText"></h2>
     <div id="rankingList"></div>
