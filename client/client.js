@@ -10,8 +10,7 @@ const $ = (id) => document.getElementById(id);
 
 // ===== LOBBY =====
 $('joinBtn').onclick = () => {
-  const name = $('nameInput').value.trim() || 'Duelista';
-  socket.emit('join_queue', { name });
+  socket.emit('join_queue', { name: $('nameInput').value.trim() || 'Duelista' });
   $('status').textContent = 'Buscando rivales...';
 };
 
@@ -21,7 +20,7 @@ socket.on('waiting', ({ count, needed }) => {
 
 socket.on('match_found', ({ you }) => {
   $('lobby').classList.add('hidden');
-  $('mainLayout').classList.remove('hidden'); // Mostramos el layout lado a lado
+  $('mainLayout').classList.remove('hidden');
   myState = you;
   render();
   if (myState.turnPlayer === myState.you.id) socket.emit('start_turn');
@@ -45,41 +44,41 @@ function render() {
   const me = myState.you;
   const isMyTurn = myState.turnPlayer === me.id;
 
+  // Info tuya
   $('yourName').textContent = me.name;
   $('yourLp').textContent = me.lp;
   $('yourDeck').textContent = me.deckCount;
+  $('yourGy').textContent = me.graveyard.length;
+  $('yourExtra').textContent = me.extraDeckCount;
+  $('yourField').textContent = me.field[0] ? 'Activo' : 'Campo';
 
-  $('turnInfo').textContent = isMyTurn ? '⭐ TU TURNO' : '⏳ Turno del rival';
-  $('phaseInfo').textContent = 'Fase: ' + (isMyTurn ? myState.phase : '—') +
-    ` | Turno ${myState.turnCount}/${myState.maxTurns}`;
+  // Centro
+  $('turnInfo').textContent = isMyTurn ? '⭐ TU TURNO' : '⏳ Rival';
+  $('phaseInfo').textContent = isMyTurn ? myState.phase.toUpperCase() : '—';
 
-  // ===== Rivales =====
-  const container = $('opponentsContainer');
-  container.innerHTML = '';
-  myState.opponents.forEach(opp => {
-    const panel = document.createElement('div');
-    panel.className = 'panel opponent-panel' + (opp.eliminated ? ' eliminated' : '');
-    panel.innerHTML = `
-      <div class="panel-header">
-        <span>${opp.name} ${opp.eliminated ? '💀' : ''}</span>
-        <span>LP: <strong>${opp.lp}</strong></span>
-        <span>Mano: <strong>${opp.handCount}</strong></span>
-        <span>Mazo: <strong>${opp.deckCount}</strong></span>
-      </div>
-      <div id="oppSpells_${opp.id}" class="zone-row small"></div>
-      <div id="oppMonsters_${opp.id}" class="zone-row"></div>
-    `;
-    container.appendChild(panel);
-    renderZoneRow(`oppMonsters_${opp.id}`, opp.monsters, 'monster',
-      (i) => onOppMonsterClick(opp.id, i));
-    renderZoneRow(`oppSpells_${opp.id}`, opp.spells, 'spell', null, true, true);
+  // Rivales (Asumiendo que hay exactamente 2)
+  myState.opponents.forEach((opp, index) => {
+    const i = index + 1; // 1 o 2
+    const panel = $(`oppPanel_${i}`);
+    if (panel) {
+      panel.classList.toggle('eliminated', opp.eliminated);
+      $(`oppName_${i}`).textContent = opp.name + (opp.eliminated ? ' 💀' : '');
+      $(`oppLp_${i}`).textContent = opp.lp;
+      $(`oppDeck_${i}`).textContent = opp.deckCount;
+      $(`oppGy_${i}`).textContent = opp.graveyard.length;
+      $(`oppExtra_${i}`).textContent = opp.extraDeckCount;
+      $(`oppField_${i}`).textContent = opp.field[0] ? 'Activo' : 'Campo';
+
+      renderZoneRow(`oppMonsters_${i}`, opp.monsters, 'monster', (z) => onOppMonsterClick(opp.id, z));
+      renderZoneRow(`oppSpells_${i}`, opp.spells, 'spell', null, true, true);
+    }
   });
 
-  // ===== Mis zonas =====
-  renderZoneRow('yourMonsters', me.monsters, 'monster', (i) => onMyMonsterClick(i));
-  renderZoneRow('yourSpells', me.spells, 'spell', (i) => onMySpellClick(i), true);
+  // Tus zonas
+  renderZoneRow('yourMonsters', me.monsters, 'monster', (z) => onMyMonsterClick(z));
+  renderZoneRow('yourSpells', me.spells, 'spell', (z) => onMySpellClick(z), true);
 
-  // ===== Mano =====
+  // Mano
   const hand = $('hand');
   hand.innerHTML = '';
   me.hand.forEach((cardId, i) => {
@@ -88,13 +87,13 @@ function render() {
     c.className = 'card' + (selectedHandIndex === i ? ' selected' : '');
     c.dataset.type = def.type;
 
-    const isImagePath = typeof def.image === 'string' && def.image.startsWith('/');
-    const imgHtml = isImagePath
+    const isImg = typeof def.image === 'string' && def.image.startsWith('/');
+    const imgHtml = isImg
       ? `<img src="${def.image}" alt="${def.name}" class="card-img" />`
       : `<div class="card-emoji">${def.image || '❓'}</div>`;
 
     const stats = def.type === 'monster'
-      ? `<div class="stats">ATK ${def.atk} / DEF ${def.def}<br>Nv ${def.level}</div>`
+      ? `<div class="stats">ATK ${def.atk} / DEF ${def.def}</div>`
       : `<div class="stats">${def.type.toUpperCase()}</div>`;
 
     c.innerHTML = `
@@ -111,13 +110,12 @@ function render() {
     hand.appendChild(c);
   });
 
-  // ===== Overlay de victoria =====
+  // Overlay Victoria
   if (myState.winner) {
     $('overlay').classList.remove('hidden');
     const won = myState.winner === me.id;
     $('overlayText').textContent = won ? '🏆 ¡GANASTE!' : '💀 DERROTA';
-    const list = $('rankingList');
-    list.innerHTML = '';
+    const list = $('rankingList'); list.innerHTML = '';
     if (myState.ranking) {
       myState.ranking.forEach((r, idx) => {
         const p = document.createElement('div');
@@ -134,27 +132,39 @@ function renderZoneRow(elId, zones, kind, onClick, isSpellZone = false, faceDown
   if (!el) return;
   el.innerHTML = '';
 
-  zones.forEach((cardId, i) => {
+  zones.forEach((monster, i) => {
     const d = document.createElement('div');
     let classes = 'zone' + (isSpellZone ? ' small' : '');
     let inner = '—';
 
-    if (cardId) {
-      if (faceDown) {
+    if (monster) {
+      // Si es un objeto (monstruo en campo), extraemos la info
+      const id = typeof monster === 'string' ? monster : monster.id;
+      const isFaceDown = typeof monster === 'object' ? monster.faceDown : faceDown;
+      const position = typeof monster === 'object' ? monster.position : 'attack';
+      
+      const def = myState.cardDefs[id];
+
+      if (isSpellZone && faceDown) {
         inner = `<img src="${CARD_BACK}" class="zone-img" alt="?" />`;
         classes += ' filled back';
+      } else if (isFaceDown) {
+        // Monstruo en defensa boca abajo (para el rival o para ti)
+        inner = `<img src="${CARD_BACK}" class="zone-img" alt="?" />`;
+        classes += ' filled back defense';
       } else {
-        const id = typeof cardId === 'string' ? cardId : cardId.id;
-        const def = myState.cardDefs[id];
         const isImg = typeof def.image === 'string' && def.image.startsWith('/');
         const visual = isImg
           ? `<img src="${def.image}" class="zone-img" alt="${def.name}" />`
           : `<span>${def.image || '❓'}</span>`;
-        inner = `${visual}<small>${def.name}</small>`;
+        inner = `${visual}`;
+        
         if (isSpellZone) {
           classes += ' filled ' + (def.type === 'trap' ? 'trap' : 'spell');
         } else {
           classes += ' filled monster';
+          // Si el monstruo está en posición de defensa, le ponemos la clase
+          if (position === 'defense') classes += ' defense';
         }
       }
     }
@@ -163,12 +173,11 @@ function renderZoneRow(elId, zones, kind, onClick, isSpellZone = false, faceDown
     d.innerHTML = inner;
     if (onClick) {
       d.onclick = () => {
-        onClick(i); // Hace la acción normal (invocar, atacar, etc)
-        
-        // Si la zona tiene una carta (y no está boca abajo), mostrarla en el visor
-        if (cardId && !faceDown) {
-          const id = typeof cardId === 'string' ? cardId : cardId.id;
-          showCardViewer(id); // <-- ¡Magia! Se actualiza el visor fijo de la derecha
+        onClick(i);
+        // Mostrar en el visor si hay carta
+        if (monster && !faceDown && (typeof monster === 'object' ? !monster.faceDown : true)) {
+          const id = typeof monster === 'string' ? monster : monster.id;
+          showCardViewer(id);
         }
       };
     }
@@ -184,35 +193,33 @@ function selectHandCard(i) {
   pendingSpellTarget = null;
   const def = myState.cardDefs[myState.you.hand[i]];
   if (def.type === 'spell') {
-    $('errorMsg').textContent = `Magia: ${def.name}. Colócala boca abajo o actívala.`;
+    $('errorMsg').textContent = `Magia: ${def.name}. Elige zona para colocarla.`;
   } else if (def.type === 'trap') {
-    $('errorMsg').textContent = `Trampa: ${def.name}. Elige zona pequeña para colocarla.`;
+    $('errorMsg').textContent = `Trampa: ${def.name}. Elige zona para colocarla.`;
   } else {
     $('errorMsg').textContent = `Monstruo: ${def.name}. Elige zona para invocar.`;
   }
   render();
 }
 
-// ===== CLIC EN MI MONSTRUO =====
+// ===== CLIC EN MI MONSTRUO / ZONA =====
 function onMyMonsterClick(zoneIndex) {
   if (pendingSpellTarget?.needsOwnTarget) {
-    socket.emit('activate_spell_from_hand', {
-      handIndex: pendingSpellTarget.handIndex,
-      targetZoneIndex: zoneIndex,
-    });
-    pendingSpellTarget = null;
-    selectedHandIndex = null;
-    $('errorMsg').textContent = '';
+    socket.emit('activate_spell_from_hand', { handIndex: pendingSpellTarget.handIndex, targetZoneIndex: zoneIndex });
+    pendingSpellTarget = null; selectedHandIndex = null;
     return;
   }
 
+  const myMonster = myState.you.monsters[zoneIndex];
+
+  // 1. Si tengo una carta seleccionada de la mano, quiero invocar/colocar
   if (selectedHandIndex !== null) {
     const cardId = myState.you.hand[selectedHandIndex];
     const card = myState.cardDefs[cardId];
-    if (card.type !== 'monster') {
-      $('errorMsg').textContent = 'Esa carta no es un monstruo.';
-      return;
-    }
+    
+    if (card.type !== 'monster') return; // Si es magia/trampa se maneja en onMySpellClick
+
+    // Manejo de tributos
     const required = card.level >= 7 ? 2 : card.level >= 5 ? 1 : 0;
     if (required > 0 && selectedTributeZones.length < required) {
       if (selectedTributeZones.includes(zoneIndex)) return;
@@ -224,15 +231,31 @@ function onMyMonsterClick(zoneIndex) {
       }
       return;
     }
+
+    // Preguntar posición (Ataque o Defensa)
+    // Usamos un confirm clásico para mantenerlo simple
+    const isAttack = confirm(`¿Invocar a ${card.name} en posición de ATAQUE?\n\n(Aceptar = ATAQUE, Cancelar = DEFENSA)`);
+    const pos = isAttack ? 'attack' : 'defense';
+
     socket.emit('normal_summon', {
       handIndex: selectedHandIndex,
       zoneIndex,
       tributeZones: selectedTributeZones,
+      position: pos
     });
+    
     selectedHandIndex = null;
     selectedTributeZones = [];
     $('errorMsg').textContent = '';
-  } else if (myState.phase === 'battle' && myState.turnPlayer === myState.you.id) {
+  } 
+  // 2. Si hago clic en un monstruo mío ya en el campo (y estoy en Main 1 o 2), quiero cambiar su posición
+  else if (myMonster && ['main1', 'main2'].includes(myState.phase)) {
+    if (myState.turnPlayer === myState.you.id) {
+      socket.emit('change_position', { zoneIndex });
+    }
+  }
+  // 3. Si estoy en Batalla y no tengo nada seleccionado, preparo ataque
+  else if (myState.phase === 'battle' && myState.turnPlayer === myState.you.id) {
     pendingAttack = { zoneIndex, directPending: false };
     $('errorMsg').textContent = 'Selecciona un monstruo rival, o clic de nuevo aquí para atacar directo.';
   }
@@ -246,9 +269,7 @@ function onOppMonsterClick(targetPlayerId, zoneIndex) {
       targetZoneIndex: zoneIndex,
       targetPlayerId,
     });
-    pendingSpellTarget = null;
-    selectedHandIndex = null;
-    $('errorMsg').textContent = '';
+    pendingSpellTarget = null; selectedHandIndex = null;
     return;
   }
 
@@ -260,7 +281,6 @@ function onOppMonsterClick(targetPlayerId, zoneIndex) {
       direct: false,
     });
     pendingAttack = null;
-    $('errorMsg').textContent = '';
   }
 }
 
@@ -273,7 +293,6 @@ function onMySpellClick(zoneIndex) {
       if (def.type === 'spell' || def.type === 'trap') {
         socket.emit('set_spell', { handIndex: selectedHandIndex, zoneIndex });
         selectedHandIndex = null;
-        $('errorMsg').textContent = '';
       } else {
         $('errorMsg').textContent = 'Esa carta no es magia ni trampa.';
       }
@@ -283,7 +302,7 @@ function onMySpellClick(zoneIndex) {
   }
 }
 
-// ===== ATAQUE DIRECTO (segundo clic en mi monstruo) =====
+// ===== ATAQUE DIRECTO =====
 document.addEventListener('click', (e) => {
   if (!pendingAttack) return;
   if (e.target.closest('.you-panel .zone.filled')) {
@@ -292,12 +311,7 @@ document.addEventListener('click', (e) => {
     if (idx === pendingAttack.zoneIndex && pendingAttack.directPending) {
       const alive = myState.opponents.filter(o => !o.eliminated);
       if (alive.length === 1) {
-        socket.emit('attack', {
-          targetPlayerId: alive[0].id,
-          zoneIndex: idx,
-          targetZoneIndex: -1,
-          direct: true,
-        });
+        socket.emit('attack', { targetPlayerId: alive[0].id, zoneIndex: idx, targetZoneIndex: -1, direct: true });
         pendingAttack = null;
       } else {
         $('errorMsg').textContent = 'Haz clic en un monstruo rival para atacar.';
@@ -309,7 +323,7 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// ===== BOTONES DE FASE Y TURNO =====
+// ===== BOTONES Y VISOR =====
 document.querySelectorAll('[data-phase]').forEach(btn => {
   btn.onclick = () => {
     if (myState && myState.turnPlayer === myState.you.id) {
@@ -319,78 +333,25 @@ document.querySelectorAll('[data-phase]').forEach(btn => {
 });
 
 $('endTurnBtn').onclick = () => {
-  if (myState && myState.turnPlayer === myState.you.id) {
-    socket.emit('end_turn');
-  }
+  if (myState && myState.turnPlayer === myState.you.id) socket.emit('end_turn');
 };
 
-// ===== RESPUESTA A ATAQUE (TRAMPAS) =====
-socket.on('attack_declared', ({ attackerName, activableTraps }) => {
-  const modal = $('responseModal');
-  modal.classList.remove('hidden');
-  const list = $('responseList');
-  list.innerHTML = '';
-
-  if (activableTraps.length === 0) {
-    list.innerHTML = '<p>No tienes trampas activables.</p>';
-  } else {
-    activableTraps.forEach(({ cardId, idx }) => {
-      const def = myState.cardDefs[cardId];
-      const btn = document.createElement('button');
-      btn.textContent = `Activar ${def.name}`;
-      btn.onclick = () => {
-        socket.emit('respond_trap', { zoneIndex: idx });
-        modal.classList.add('hidden');
-      };
-      list.appendChild(btn);
-    });
-  }
+socket.on('attack_declared', ({ activableTraps }) => {
+  $('responseModal').classList.remove('hidden');
+  $('responseList').innerHTML = activableTraps.map(({cardId, idx}) => 
+    `<button onclick="socket.emit('respond_trap', {zoneIndex:${idx}}); document.getElementById('responseModal').classList.add('hidden')">Activar ${myState.cardDefs[cardId].name}</button>`
+  ).join('') || '<p>No hay trampas.</p>';
 });
 
-$('passResponseBtn').onclick = () => {
-  socket.emit('pass_response');
-  $('responseModal').classList.add('hidden');
-};
+$('passResponseBtn').onclick = () => { socket.emit('pass_response'); $('responseModal').classList.add('hidden'); };
 
-socket.on('attack_waiting', ({ message }) => {
-  $('errorMsg').textContent = message;
-});
-
-// ===== VISOR DE CARTA GIGANTE (SIEMPRE VISIBLE) =====
 function showCardViewer(cardId) {
-  const def = myState.cardDefs[cardId];
-  if (!def) return;
-
-  // Ya NO quitamos la clase hidden, porque el visor siempre está en pantalla
-  
-  const isImg = typeof def.image === 'string' && def.image.startsWith('/');
+  const def = myState.cardDefs[cardId]; if (!def) return;
   const frame = $('viewerImg').parentElement;
-  
-  // Limpiamos el marco y ponemos la nueva imagen o emoji
-  frame.innerHTML = '';
-
-  if (isImg) {
-    const img = document.createElement('img');
-    img.src = def.image;
-    img.alt = def.name;
-    img.className = 'viewer-img';
-    frame.appendChild(img);
-  } else {
-    const emoji = document.createElement('div');
-    emoji.className = 'viewer-emoji';
-    emoji.textContent = def.image || '❓';
-    frame.appendChild(emoji);
-  }
-
-  // Actualizamos los textos de la derecha
-  $('viewerName').textContent = def.name || 'Carta';
-  $('viewerType').textContent = 'Tipo: ' + (def.type || '—');
-
-  if (def.type === 'monster') {
-    $('viewerStats').textContent = `ATK ${def.atk} / DEF ${def.def} — Nivel ${def.level}`;
-  } else {
-    $('viewerStats').textContent = def.type === 'spell' ? 'Magia' : 'Trampa';
-  }
-
+  frame.innerHTML = (typeof def.image === 'string' && def.image.startsWith('/')) 
+    ? `<img src="${def.image}" class="viewer-img" />` : `<div style="font-size:6rem">${def.image || '❓'}</div>`;
+  $('viewerName').textContent = def.name;
+  $('viewerType').textContent = 'Tipo: ' + def.type;
+  $('viewerStats').textContent = def.type === 'monster' ? `ATK ${def.atk} / DEF ${def.def} — Nv ${def.level}` : def.type.toUpperCase();
   $('viewerDesc').textContent = def.description || 'Sin descripción.';
 }

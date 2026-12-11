@@ -77,9 +77,10 @@ function resolveAttack(game, roomId) {
   const target = game.players[atk.targetPlayerId];
   
   const attackerMonster = me.monsters[atk.zoneIndex];
+  // Si por alguna razón el atacante ya no está o está en defensa, cancelar
   if (!attackerMonster || attackerMonster.position === 'defense') {
     game.pendingAttack = null;
-    return; // Por seguridad, no atacar si está en defensa
+    return; 
   }
 
   const atkValue = getMonsterAtk(attackerMonster);
@@ -100,21 +101,21 @@ function resolveAttack(game, roomId) {
                      : getMonsterAtk(targetMonster);
 
     if (atkValue > defValue) {
-      // El atacante gana
+      // El atacante gana (destruye al defensor)
       destroyMonster(game, atk.targetPlayerId, atk.targetZoneIndex);
       // Si el defensor estaba en ataque, hay daño de batalla
       if (targetMonster.position === 'attack') {
         target.lp -= (atkValue - defValue);
       }
     } else if (atkValue < defValue) {
-      // El defensor gana
+      // El defensor gana (destruye al atacante)
       destroyMonster(game, atk.attackerId, atk.zoneIndex);
       // Si el defensor estaba en ataque, el atacante recibe daño
       if (targetMonster.position === 'attack') {
         me.lp -= (defValue - atkValue);
       }
     } else {
-      // Empate
+      // Empate (ambos mueren)
       destroyMonster(game, atk.attackerId, atk.zoneIndex);
       destroyMonster(game, atk.targetPlayerId, atk.targetZoneIndex);
     }
@@ -243,9 +244,12 @@ io.on('connection', (socket) => {
     const p = game.players[socket.id];
     const monster = p.monsters[zoneIndex];
     
+    // Alternar posición
     monster.position = monster.position === 'attack' ? 'defense' : 'attack';
+    // Si pasa a ataque, se revela
     if (monster.position === 'attack') monster.faceDown = false;
-    else monster.faceDown = true; // Si pasa a defensa, se voltea boca abajo (opcional, pero clásico)
+    // Si pasa a defensa, se oculta (opcional, clásico en Yu-Gi-Oh)
+    else monster.faceDown = true; 
     
     monster.changedPositionThisTurn = true;
     broadcastState(game, socket.roomId);

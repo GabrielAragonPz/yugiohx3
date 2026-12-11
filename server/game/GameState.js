@@ -1,7 +1,6 @@
 // server/game/GameState.js
 const { CARD_DEFS, buildStarterDeck } = require('./cards');
 
-// ===== Utilidad: barajar =====
 const shuffle = (arr) => {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -11,7 +10,6 @@ const shuffle = (arr) => {
   return a;
 };
 
-// ===== Clase Player =====
 class Player {
   constructor(id, name) {
     this.id = id;
@@ -19,9 +17,11 @@ class Player {
     this.lp = 8000;
     this.deck = shuffle(buildStarterDeck());
     this.hand = [];
-    this.monsters = [null, null, null, null, null];   // 5 zonas de monstruos
-    this.spells = [null, null, null, null, null];     // 5 zonas de magia/trampa
+    this.monsters = [null, null, null, null, null];
+    this.spells = [null, null, null, null, null];
     this.graveyard = [];
+    this.extraDeck = [];      // Zona extra
+    this.field = [null];      // Zona campo
     this.normalSummoned = false;
     this.trapSetThisTurn = [];
   }
@@ -34,10 +34,8 @@ class Player {
   }
 }
 
-// ===== Clase GameState =====
 class GameState {
   constructor(playerList) {
-    // playerList = [{ id, name }, { id, name }, { id, name }]
     this.players = {};
     playerList.forEach(({ id, name }) => {
       this.players[id] = new Player(id, name);
@@ -53,18 +51,15 @@ class GameState {
     this.ranking = null;
     this.pendingAttack = null;
 
-    // Robo inicial de 5 cartas para cada jugador
     for (let i = 0; i < 5; i++) {
       this.playerOrder.forEach(id => this.players[id].draw());
     }
   }
 
-  // Rivales de un jugador (array de IDs, sin incluirse a sí mismo)
   opponentsOf(playerId) {
     return this.playerOrder.filter(id => id !== playerId);
   }
 
-  // Siguiente jugador vivo (salta eliminados)
   nextTurn() {
     if (this.playerOrder.length === 0) return;
     let attempts = 0;
@@ -79,9 +74,16 @@ class GameState {
     const p = this.players[this.turnPlayer];
     p.normalSummoned = false;
     p.trapSetThisTurn = [];
+
+    // Limpiar banderas de los monstruos para el nuevo turno
+    p.monsters.forEach(m => {
+      if (m) {
+        delete m.summonedThisTurn;
+        delete m.changedPositionThisTurn;
+      }
+    });
   }
 
-  // Vista del estado para un jugador (oculta las manos de TODOS los rivales)
   viewFor(playerId) {
     const me = this.players[playerId];
     if (!me) return null;
@@ -89,28 +91,21 @@ class GameState {
     const opponents = this.opponentsOf(playerId).map(oppId => {
       const opp = this.players[oppId];
       return {
-        id: opp.id,
-        name: opp.name,
-        lp: opp.lp,
-        handCount: opp.hand.length,
-        monsters: opp.monsters,
-        spells: opp.spells,
-        deckCount: opp.deck.length,
-        graveyard: opp.graveyard,
-        eliminated: opp.lp <= 0,
+        id: opp.id, name: opp.name, lp: opp.lp, handCount: opp.hand.length,
+        monsters: opp.monsters, spells: opp.spells, deckCount: opp.deck.length,
+        graveyard: opp.graveyard, eliminated: opp.lp <= 0,
+        extraDeckCount: opp.extraDeck.length,
+        field: opp.field,
       };
     });
 
     return {
       you: {
-        id: me.id,
-        name: me.name,
-        lp: me.lp,
-        hand: me.hand,
-        monsters: me.monsters,
-        spells: me.spells,
-        deckCount: me.deck.length,
+        id: me.id, name: me.name, lp: me.lp, hand: me.hand,
+        monsters: me.monsters, spells: me.spells, deckCount: me.deck.length,
         graveyard: me.graveyard,
+        extraDeckCount: me.extraDeck.length,
+        field: me.field,
       },
       opponents,
       turnPlayer: this.turnPlayer,
